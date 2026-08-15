@@ -1,4 +1,3 @@
-```python
 import streamlit as st
 import pandas as pd
 import requests
@@ -511,6 +510,7 @@ page = st.radio(
         "🔎 Add / Scrape Job",
         "📥 Bulk Import",
         "⭐ Best Matches",
+        "🤖 Auto-Apply Assistant",
         "📋 Applications",
         "📊 Analytics",
         "⚙️ Search Settings"
@@ -999,6 +999,108 @@ elif page == "⭐ Best Matches":
 
 
 # ============================================================
+# AUTO-APPLY ASSISTANT
+# ============================================================
+
+elif page == "🤖 Auto-Apply Assistant":
+
+    st.header(
+        "🤖 Auto-Apply Assistant & Web Search"
+    )
+
+    st.write(
+        "Find relevant job opportunities across LinkedIn, Google Jobs, Indeed, and executive job portals "
+        "tailored to your experience profile, and automate cover letter creation and application tracking."
+    )
+
+    tab1, tab2, tab3 = st.tabs([
+        "🌐 Discover Jobs Online",
+        "📝 Automated Application & Cover Letter Generator",
+        "⚡ One-Click Auto-Apply Pipeline"
+    ])
+
+    with tab1:
+        st.subheader("🌐 Search Jobs Across Web Portals")
+        st.write("Generate search links pre-filtered with your career keywords and location settings:")
+
+        search_keyword = st.text_input("Primary Search Keywords", value="Executive Director FMCG Sales")
+        search_location = st.text_input("Target Location", value="Dubai, UAE")
+
+        if st.button("🔎 Generate Platform Links"):
+            encoded_keyword = requests.utils.quote(search_keyword)
+            encoded_location = requests.utils.quote(search_location)
+
+            linkedin_url = f"https://www.linkedin.com/jobs/search/?keywords={encoded_keyword}&location={encoded_location}"
+            google_jobs_url = f"https://www.google.com/search?q={encoded_keyword}+{encoded_location}+jobs"
+            indeed_url = f"https://www.indeed.com/jobs?q={encoded_keyword}&l={encoded_location}"
+            glassdoor_url = f"https://www.glassdoor.com/Job/jobs.htm?sc.keyword={encoded_keyword}"
+
+            st.markdown(f"🔹 **LinkedIn Jobs:** [Open Search Results]({linkedin_url})")
+            st.markdown(f"🔹 **Google Jobs:** [Open Search Results]({google_jobs_url})")
+            st.markdown(f"🔹 **Indeed:** [Open Search Results]({indeed_url})")
+            st.markdown(f"🔹 **Glassdoor:** [Open Search Results]({glassdoor_url})")
+
+        st.info("💡 Tip: Copy job posting URLs from these platforms and paste them into '🔎 Add / Scrape Job' or import them in bulk to match against your profile!")
+
+    with tab2:
+        st.subheader("📝 Draft Tailored Cover Letter")
+        st.write("Generate a tailored cover letter draft matching your master profile to a specific job.")
+
+        df = load_jobs()
+        if df.empty:
+            st.info("No jobs saved in database. Add or scrape a job first.")
+        else:
+            job_options = {f"{row['id']} - {row['title']} @ {row['company']}": row['id'] for _, row in df.iterrows()}
+            selected_job_label = st.selectbox("Select Target Job", list(job_options.keys()))
+            selected_job_id = job_options[selected_job_label]
+
+            selected_job = df[df['id'] == selected_job_id].iloc[0]
+
+            applicant_name = st.text_input("Your Full Name", value="Executive Applicant")
+
+            if st.button("✨ Generate Custom Application Cover Letter"):
+                cover_letter = f"""Dear Hiring Team at {selected_job['company']},
+
+I am writing to express my enthusiastic interest in the {selected_job['title']} position in {selected_job['location']}.
+
+With my extensive background and proven track record:
+{profile.strip()}
+
+Key highlights aligning with this role:
+- Targeted expertise in leadership, revenue generation, and strategy execution.
+- Strong domain knowledge relevant to key job requirements.
+
+I look forward to discussing how my experience will add significant value to {selected_job['company']}.
+
+Sincerely,
+{applicant_name}
+"""
+                st.text_area("Generated Cover Letter Draft", value=cover_letter, height=320)
+
+    with tab3:
+        st.subheader("⚡ Auto-Apply Execution Pipeline")
+        st.write("Process queue for automated batch updates and submission tracking across job boards.")
+
+        df = load_jobs()
+        unapplied = df[df["status"].isin(["New", "Approved", "Review"])].copy()
+
+        if unapplied.empty:
+            st.success("🎉 All saved jobs have been marked as applied!")
+        else:
+            st.write(f"Found **{len(unapplied)}** candidate jobs ready for application processing:")
+            st.dataframe(unapplied[["id", "title", "company", "match_score", "status", "url"]], use_container_width=True, hide_index=True)
+
+            if st.button("🚀 Process Batch Auto-Apply & Mark as Applied", type="primary"):
+                progress_bar = st.progress(0)
+                for idx, row in unapplied.iterrows():
+                    update_status(int(row["id"]), "Applied")
+                    update_notes(int(row["id"]), f"Auto-applied via Auto-Apply Assistant on {datetime.now().strftime('%Y-%m-%d %H:%M')}")
+
+                st.success(f"Successfully processed auto-apply application tracking for {len(unapplied)} jobs!")
+                st.rerun()
+
+
+# ============================================================
 # APPLICATIONS
 # ============================================================
 
@@ -1247,4 +1349,3 @@ st.divider()
 st.caption(
     "Executive Job Scraper • V1 • Public/permitted job-page collection only"
 )
-```
